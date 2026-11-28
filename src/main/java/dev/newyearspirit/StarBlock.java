@@ -2,6 +2,7 @@ package dev.newyearspirit;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
@@ -39,8 +40,17 @@ public class StarBlock extends Block {
     }
 
     @Override
+    public void onPlaced(World world, BlockPos pos, BlockState state, LivingEntity placer, ItemStack itemStack) {
+        super.onPlaced(world, pos, state, placer, itemStack);
+        if (world instanceof ServerWorld serverWorld && serverWorld.getRegistryKey() == World.OVERWORLD) {
+            StarRegistry.add(pos);
+        }
+    }
+
+    @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         if (world instanceof ServerWorld serverWorld) {
+            if (serverWorld.getRegistryKey() == World.OVERWORLD) StarRegistry.add(pos);
             refresh(serverWorld, pos);
             BlockState now = serverWorld.getBlockState(pos);
             if (!(now.getBlock() instanceof StarBlock)) return ActionResult.SUCCESS;

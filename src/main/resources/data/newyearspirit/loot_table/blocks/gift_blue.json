@@ -537,6 +537,21 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "newyearspirit:candy_cane",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 1
+              }
+            }
+          ]
         }
       ]
     }

@@ -12,6 +12,9 @@
   "entrypoints": {
     "main": [
       "dev.newyearspirit.NewYearSpirit"
+    ],
+    "client": [
+      "dev.newyearspirit.NewYearSpiritClient"
     ]
   },
   "depends": {

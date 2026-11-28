@@ -23,6 +23,8 @@ public final class Config {
     public static ZonedDateTime eventTime = null;
     /** Подарки с неба не только в декабре. */
     public static boolean giftsAnyMonth = false;
+    /** За сколько минут до праздника приходит Гринч (0 = не приходит). */
+    public static int grinchMinutesBefore = 30;
 
     private Config() {}
 
@@ -47,6 +49,11 @@ public final class Config {
             zone = ZoneId.systemDefault();
         }
         giftsAnyMonth = Boolean.parseBoolean(props.getProperty("gifts_any_month", "false").trim());
+        try {
+            grinchMinutesBefore = Integer.parseInt(props.getProperty("grinch_minutes_before", "30").trim());
+        } catch (NumberFormatException e) {
+            grinchMinutesBefore = 30;
+        }
         eventTime = null;
         String text = props.getProperty("event_time", "").trim();
         if (!text.isEmpty()) {
@@ -64,10 +71,12 @@ public final class Config {
         props.setProperty("timezone", zone.getId());
         props.setProperty("event_time", eventTime == null ? "" : eventTime.toLocalDateTime().format(FMT));
         props.setProperty("gifts_any_month", String.valueOf(giftsAnyMonth));
+        props.setProperty("grinch_minutes_before", String.valueOf(grinchMinutesBefore));
         try (var out = Files.newBufferedWriter(path(), StandardCharsets.UTF_8)) {
             props.store(out, "New Year Spirit. timezone: например Europe/Moscow. "
                     + "event_time: свой момент праздника в формате yyyy-MM-dd HH:mm (пусто = настоящий Новый год), "
-                    + "меняется командой /newyear settime. gifts_any_month=true: подарки с неба не только в декабре");
+                    + "меняется командой /newyear settime. gifts_any_month=true: подарки с неба не только в декабре. "
+                    + "grinch_minutes_before: за сколько минут до праздника приходит Гринч (0 = не приходит)");
         } catch (IOException e) {
             NewYearSpirit.LOGGER.warn("Не удалось сохранить конфиг", e);
         }

@@ -23,6 +23,7 @@ public class SnowCannonItem extends Item {
         if (world instanceof ServerWorld) {
             for (int i = 0; i < 5; i++) {
                 SnowballEntity snowball = new SnowballEntity(world, user);
+                snowball.addCommandTag("nys_snow");
                 snowball.setVelocity(user, user.getPitch(), user.getYaw(), 0.0f, 1.6f, 9.0f);
                 world.spawnEntity(snowball);
             }

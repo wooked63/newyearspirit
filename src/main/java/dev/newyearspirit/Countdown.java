@@ -64,6 +64,7 @@ public final class Countdown {
     private static int fireworkTicks = 0;
     private static int giftTimerSeconds = 0;
     private static ZonedDateTime firedCustom = null;
+    private static ZonedDateTime grinchFor = null;
 
     private static final int[] COLORS = {0xFF3030, 0x30FF30, 0xFFD700, 0xFFFFFF, 0x3090FF, 0xFF60C0, 0x40E0D0};
     private static final String[] DIRS = {"север", "северо-восток", "восток", "юго-восток", "юг", "юго-запад", "запад", "северо-запад"};
@@ -78,6 +79,8 @@ public final class Countdown {
             giftTimerSeconds = 0;
             firedCustom = null;
             loadSanta();
+            StarRegistry.load();
+            grinchFor = null;
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             if (bar != null) bar.clearPlayers();
@@ -123,6 +126,13 @@ public final class Countdown {
                                     ZonedDateTime n = ZonedDateTime.now(Config.zone);
                                     celebrate(ctx.getSource().getServer(), n.getYear() + 1, true);
                                     return 1;
+                                }))
+                        .then(CommandManager.literal("grinch")
+                                .requires(src -> src.hasPermissionLevel(2))
+                                .executes(ctx -> {
+                                    boolean ok = spawnGrinch(ctx.getSource().getServer());
+                                    if (!ok) ctx.getSource().sendError(Text.literal("Гринч уже на сервере или не нашёл места"));
+                                    return ok ? 1 : 0;
                                 }))
                         .then(CommandManager.literal("fireworks")
                                 .requires(src -> src.hasPermissionLevel(2))
@@ -223,6 +233,16 @@ public final class Countdown {
 
         updateBar(server, now);
         giftTick(server, now);
+
+        // Гринч приходит за N минут до праздника (один раз на каждый праздник)
+        if (Config.grinchMinutesBefore > 0) {
+            ZonedDateTime tgt = target(now);
+            long secsLeft = Duration.between(now, tgt).getSeconds();
+            if (secsLeft > 0 && secsLeft <= Config.grinchMinutesBefore * 60L && !tgt.equals(grinchFor)) {
+                grinchFor = tgt;
+                spawnGrinch(server);
+            }
+        }
     }
 
     private static void updateBar(MinecraftServer server, ZonedDateTime now) {
@@ -260,6 +280,43 @@ public final class Countdown {
         player.networkHandler.sendPacket(new TitleFadeS2CPacket(in, stay, out));
         player.networkHandler.sendPacket(new SubtitleS2CPacket(subtitle));
         player.networkHandler.sendPacket(new TitleS2CPacket(title));
+    }
+
+    // ---------------- Гринч ----------------
+
+    /** Вызывает Гринча к ёлке (или к случайному игроку, если звезды нет). false - уже есть или нет места. */
+    public static boolean spawnGrinch(MinecraftServer server) {
+        ServerWorld world = server.getOverworld();
+        if (!world.getEntitiesByType(NewYearSpirit.GRINCH, e -> true).isEmpty()) return false;
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        BlockPos center = StarRegistry.findLoadedStar(world);
+        if (center == null) {
+            List<ServerPlayerEntity> players = world.getPlayers();
+            if (players.isEmpty()) return false;
+            center = players.get(r.nextInt(players.size())).getBlockPos();
+        }
+        for (int attempt = 0; attempt < 16; attempt++) {
+            double angle = r.nextDouble(Math.PI * 2);
+            double dist = r.nextDouble(9, 14);
+            int x = (int) Math.floor(center.getX() + Math.cos(angle) * dist);
+            int z = (int) Math.floor(center.getZ() + Math.sin(angle) * dist);
+            if (!world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) continue;
+            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+            GrinchEntity grinch = NewYearSpirit.GRINCH.create(world);
+            if (grinch == null) return false;
+            grinch.refreshPositionAndAngles(x + 0.5, y, z + 0.5, r.nextFloat() * 360f, 0f);
+            grinch.setPersistent();
+            world.spawnEntity(grinch);
+            for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
+                title(p, Text.literal("Гринч пришёл!").formatted(Formatting.GREEN, Formatting.BOLD),
+                        Text.literal("Он хочет украсть Новый год! Бейте его новогодним оружием").formatted(Formatting.RED), 10, 100, 20);
+                p.playSoundToPlayer(SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.MASTER, 0.6f, 1.3f);
+            }
+            server.getPlayerManager().broadcast(Text.literal("Гринч явился к ёлке! Обычное оружие его почти не берёт: нужны леденцовая трость, снежная пушка или салют из арбалета.")
+                    .formatted(Formatting.GREEN), false);
+            return true;
+        }
+        return false;
     }
 
     // ---------------- Тайный Санта ----------------

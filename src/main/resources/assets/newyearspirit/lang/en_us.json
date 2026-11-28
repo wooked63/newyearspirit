@@ -7,5 +7,8 @@
   "block.newyearspirit.ornament_red": "Red Ornament",
   "block.newyearspirit.ornament_gold": "Gold Ornament",
   "block.newyearspirit.ornament_blue": "Blue Ornament",
-  "block.newyearspirit.tree_star": "Tree Star"
+  "block.newyearspirit.tree_star": "Tree Star",
+  "entity.newyearspirit.grinch": "The Grinch",
+  "item.newyearspirit.candy_cane": "Candy Cane",
+  "item.newyearspirit.grinch_spawn_egg": "Grinch Spawn Egg"
 }
