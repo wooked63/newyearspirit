@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "newyearspirit",
+  "version": "${version}",
+  "name": "New Year Spirit",
+  "description": "Новогодний мод: цветные подарки, снежная пушка, отсчёт до Нового года и салют в 00:00.",
+  "authors": [
+    "Friends"
+  ],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.newyearspirit.NewYearSpirit"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": ">=1.21 <1.21.2",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
