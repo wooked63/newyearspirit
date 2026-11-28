@@ -6,34 +6,39 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Properties;
 
-/** Простой конфиг: config/newyearspirit.properties */
+/** Конфиг: config/newyearspirit.properties */
 public final class Config {
+    private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    /** Часовой пояс, по которому идёт отсчёт. */
     public static ZoneId zone = ZoneId.systemDefault();
-    public static boolean testCommands = false;
+    /** Свой момент праздника (например за день до Нового года). null = настоящий Новый год. */
+    public static ZonedDateTime eventTime = null;
+    /** Подарки с неба не только в декабре. */
+    public static boolean giftsAnyMonth = false;
 
     private Config() {}
 
+    private static Path path() {
+        return FabricLoader.getInstance().getConfigDir().resolve("newyearspirit.properties");
+    }
+
     public static void load() {
-        Path path = FabricLoader.getInstance().getConfigDir().resolve("newyearspirit.properties");
         Properties props = new Properties();
-        try {
-            if (Files.exists(path)) {
-                try (var in = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-                    props.load(in);
-                }
-            } else {
-                props.setProperty("timezone", ZoneId.systemDefault().getId());
-                props.setProperty("test_commands", "false");
-                try (var out = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
-                    props.store(out, "New Year Spirit. timezone: например Europe/Moscow, Europe/Kyiv, Asia/Almaty. "
-                            + "test_commands=true включает /newyear test ... и подарки с неба вне декабря");
-                }
+        boolean exists = Files.exists(path());
+        if (exists) {
+            try (var in = Files.newBufferedReader(path(), StandardCharsets.UTF_8)) {
+                props.load(in);
+            } catch (IOException e) {
+                NewYearSpirit.LOGGER.warn("Не удалось прочитать конфиг, беру значения по умолчанию", e);
             }
-        } catch (IOException e) {
-            NewYearSpirit.LOGGER.warn("Не удалось прочитать конфиг, беру значения по умолчанию", e);
         }
         try {
             zone = ZoneId.of(props.getProperty("timezone", zone.getId()).trim());
@@ -41,6 +46,30 @@ public final class Config {
             NewYearSpirit.LOGGER.warn("Неверный timezone в конфиге, использую системный");
             zone = ZoneId.systemDefault();
         }
-        testCommands = Boolean.parseBoolean(props.getProperty("test_commands", "false").trim());
+        giftsAnyMonth = Boolean.parseBoolean(props.getProperty("gifts_any_month", "false").trim());
+        eventTime = null;
+        String text = props.getProperty("event_time", "").trim();
+        if (!text.isEmpty()) {
+            try {
+                eventTime = LocalDateTime.parse(text, FMT).atZone(zone);
+            } catch (DateTimeParseException e) {
+                NewYearSpirit.LOGGER.warn("Неверный event_time в конфиге (нужно yyyy-MM-dd HH:mm), игнорирую");
+            }
+        }
+        if (!exists) save();
+    }
+
+    public static void save() {
+        Properties props = new Properties();
+        props.setProperty("timezone", zone.getId());
+        props.setProperty("event_time", eventTime == null ? "" : eventTime.toLocalDateTime().format(FMT));
+        props.setProperty("gifts_any_month", String.valueOf(giftsAnyMonth));
+        try (var out = Files.newBufferedWriter(path(), StandardCharsets.UTF_8)) {
+            props.store(out, "New Year Spirit. timezone: например Europe/Moscow. "
+                    + "event_time: свой момент праздника в формате yyyy-MM-dd HH:mm (пусто = настоящий Новый год), "
+                    + "меняется командой /newyear settime. gifts_any_month=true: подарки с неба не только в декабре");
+        } catch (IOException e) {
+            NewYearSpirit.LOGGER.warn("Не удалось сохранить конфиг", e);
+        }
     }
 }

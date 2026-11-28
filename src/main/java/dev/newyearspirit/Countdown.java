@@ -1,6 +1,6 @@
 package dev.newyearspirit;
 
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -34,23 +34,36 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.Heightmap;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Properties;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import net.fabricmc.loader.api.FabricLoader;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Вся новогодняя логика сервера:
- *  - боссбар с отсчётом до Нового года
- *  - отсчёт 10..1 титрами и салют + титул "С Новым годом!" ровно в 00:00
+ *  - боссбар с отсчётом до праздника (настоящий Новый год или своё время)
+ *  - отсчёт 10..1 титрами и салют + титул "С Новым годом!" в момент праздника
  *  - подарки, падающие с неба в декабре (чаще при дожде/снегопаде)
- *  - команда /newyear
+ *  - команда /newyear (админские подкоманды требуют оператора)
  */
 public final class Countdown {
     private static ServerBossBar bar;
     private static int lastYear = -1;
     private static int fireworkTicks = 0;
     private static int giftTimerSeconds = 0;
+    private static ZonedDateTime firedCustom = null;
 
     private static final int[] COLORS = {0xFF3030, 0x30FF30, 0xFFD700, 0xFFFFFF, 0x3090FF, 0xFF60C0, 0x40E0D0};
     private static final String[] DIRS = {"север", "северо-восток", "восток", "юго-восток", "юг", "юго-запад", "запад", "северо-запад"};
@@ -63,6 +76,8 @@ public final class Countdown {
             lastYear = ZonedDateTime.now(Config.zone).getYear();
             fireworkTicks = 0;
             giftTimerSeconds = 0;
+            firedCustom = null;
+            loadSanta();
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             if (bar != null) bar.clearPlayers();
@@ -78,44 +93,109 @@ public final class Countdown {
             if (bar != null) bar.removePlayer(handler.getPlayer());
         });
         ServerTickEvents.END_SERVER_TICK.register(Countdown::tick);
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-            LiteralArgumentBuilder<ServerCommandSource> root = CommandManager.literal("newyear")
-                    .executes(ctx -> {
-                        String text = timeLeftText(ZonedDateTime.now(Config.zone));
-                        ctx.getSource().sendFeedback(() -> Text.literal(text).formatted(Formatting.GOLD), false);
-                        return 1;
-                    });
-            if (Config.testCommands) {
-                root.then(CommandManager.literal("test")
-                        .then(CommandManager.literal("fireworks").executes(ctx -> {
-                            fireworkTicks = 20 * 15;
+
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(CommandManager.literal("newyear")
+                        .executes(ctx -> {
+                            String text = timeLeftText(ZonedDateTime.now(Config.zone));
+                            ctx.getSource().sendFeedback(() -> Text.literal(text).formatted(Formatting.GOLD), false);
                             return 1;
-                        }))
-                        .then(CommandManager.literal("celebrate").executes(ctx -> {
-                            celebrate(ctx.getSource().getServer(), ZonedDateTime.now(Config.zone).getYear() + 1);
-                            return 1;
-                        }))
-                        .then(CommandManager.literal("gift").executes(ctx -> {
-                            ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
-                            boolean ok = dropGiftNear(ctx.getSource().getWorld(), player);
-                            ctx.getSource().sendFeedback(() -> Text.literal(ok ? "Подарок упал рядом" : "Не нашёл места"), false);
-                            return ok ? 1 : 0;
-                        })));
-            }
-            dispatcher.register(root);
-        });
+                        })
+                        .then(CommandManager.literal("santa")
+                                .executes(ctx -> {
+                                    ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
+                                    String target = SANTA.get(p.getUuidAsString());
+                                    if (target == null) {
+                                        ctx.getSource().sendError(Text.literal("Жеребьёвка Тайного Санты ещё не проводилась"));
+                                        return 0;
+                                    }
+                                    ctx.getSource().sendFeedback(() -> Text.literal("Ты Тайный Санта для: " + target)
+                                            .formatted(Formatting.GOLD), false);
+                                    return 1;
+                                })
+                                .then(CommandManager.literal("draw")
+                                        .requires(src -> src.hasPermissionLevel(2))
+                                        .executes(ctx -> drawSanta(ctx.getSource()))))
+                        // --- команды для операторов ---
+                        .then(CommandManager.literal("start")
+                                .requires(src -> src.hasPermissionLevel(2))
+                                .executes(ctx -> {
+                                    ZonedDateTime n = ZonedDateTime.now(Config.zone);
+                                    celebrate(ctx.getSource().getServer(),
+                                            n.getMonthValue() == 12 ? n.getYear() + 1 : n.getYear(), true);
+                                    return 1;
+                                }))
+                        .then(CommandManager.literal("fireworks")
+                                .requires(src -> src.hasPermissionLevel(2))
+                                .executes(ctx -> {
+                                    fireworkTicks = 20 * 20;
+                                    return 1;
+                                }))
+                        .then(CommandManager.literal("gift")
+                                .requires(src -> src.hasPermissionLevel(2))
+                                .executes(ctx -> {
+                                    ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
+                                    boolean ok = dropGiftNear(ctx.getSource().getWorld(), player);
+                                    if (!ok) ctx.getSource().sendError(Text.literal("Не нашёл места для подарка, попробуй ещё раз"));
+                                    return ok ? 1 : 0;
+                                }))
+                        .then(CommandManager.literal("settime")
+                                .requires(src -> src.hasPermissionLevel(2))
+                                .then(CommandManager.literal("reset").executes(ctx -> {
+                                    Config.eventTime = null;
+                                    Config.save();
+                                    ctx.getSource().sendFeedback(() -> Text.literal("Свой момент праздника сброшен, отсчёт идёт до настоящего Нового года")
+                                            .formatted(Formatting.YELLOW), true);
+                                    return 1;
+                                }))
+                                .then(CommandManager.argument("date", StringArgumentType.word())
+                                        .then(CommandManager.argument("time", StringArgumentType.word())
+                                                .executes(ctx -> setTime(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "date"),
+                                                        StringArgumentType.getString(ctx, "time"))))))));
     }
 
-    public static String timeLeftText(ZonedDateTime now) {
-        Duration d = Duration.between(now, nextNewYear(now));
-        long days = d.toDays();
-        String hms = String.format("%02d:%02d:%02d", d.toHoursPart(), d.toMinutesPart(), d.toSecondsPart());
-        return days >= 1 ? "До Нового года: " + days + " д. " + hms : "До Нового года: " + hms;
+    private static int setTime(ServerCommandSource source, String date, String time) {
+        try {
+            ZonedDateTime t = LocalDate.parse(date).atTime(LocalTime.parse(time)).atZone(Config.zone);
+            if (!t.isAfter(ZonedDateTime.now(Config.zone))) {
+                source.sendError(Text.literal("Это время уже прошло"));
+                return 0;
+            }
+            Config.eventTime = t;
+            Config.save();
+            source.sendFeedback(() -> Text.literal("Праздник назначен на " + date + " " + time
+                    + " (" + Config.zone + ")").formatted(Formatting.GREEN), true);
+            return 1;
+        } catch (DateTimeParseException e) {
+            source.sendError(Text.literal("Формат: /newyear settime 2026-12-30 21:00"));
+            return 0;
+        }
     }
+
+    // ---------------- время ----------------
 
     private static ZonedDateTime nextNewYear(ZonedDateTime now) {
         return ZonedDateTime.of(now.getYear() + 1, 1, 1, 0, 0, 0, 0, Config.zone);
     }
+
+    private static boolean customActive(ZonedDateTime now) {
+        return Config.eventTime != null && now.isBefore(Config.eventTime);
+    }
+
+    private static ZonedDateTime target(ZonedDateTime now) {
+        return customActive(now) ? Config.eventTime : nextNewYear(now);
+    }
+
+    public static String timeLeftText(ZonedDateTime now) {
+        Duration d = Duration.between(now, target(now));
+        long days = d.toDays();
+        String hms = String.format("%02d:%02d:%02d", d.toHoursPart(), d.toMinutesPart(), d.toSecondsPart());
+        String prefix = customActive(now) ? "До праздника: " : "До Нового года: ";
+        return days >= 1 ? prefix + days + " д. " + hms : prefix + hms;
+    }
+
+    // ---------------- тик ----------------
 
     private static void tick(MinecraftServer server) {
         if (bar == null) return;
@@ -128,16 +208,26 @@ public final class Countdown {
         if (server.getTicks() % 20 != 0) return;
 
         ZonedDateTime now = ZonedDateTime.now(Config.zone);
+
+        // настоящий Новый год
         if (now.getYear() != lastYear) {
             lastYear = now.getYear();
-            celebrate(server, now.getYear());
+            celebrate(server, now.getYear(), false);
         }
+        // свой момент праздника (срабатывает один раз, в течение минуты после времени)
+        ZonedDateTime custom = Config.eventTime;
+        if (custom != null && !custom.equals(firedCustom)
+                && !now.isBefore(custom) && now.isBefore(custom.plusSeconds(60))) {
+            firedCustom = custom;
+            celebrate(server, custom.getMonthValue() == 12 ? custom.getYear() + 1 : custom.getYear(), true);
+        }
+
         updateBar(server, now);
         giftTick(server, now);
     }
 
     private static void updateBar(MinecraftServer server, ZonedDateTime now) {
-        Duration d = Duration.between(now, nextNewYear(now));
+        Duration d = Duration.between(now, target(now));
         bar.setName(Text.literal(timeLeftText(now)).formatted(Formatting.WHITE));
         bar.setPercent(Math.min(1.0f, Math.max(0f, d.getSeconds() / (31f * 86400f))));
         if (d.getSeconds() < 60) bar.setColor(BossBar.Color.GREEN);
@@ -153,15 +243,17 @@ public final class Countdown {
         }
     }
 
-    private static void celebrate(MinecraftServer server, int year) {
+    /** Праздник: титул, салют, подарки. early=true - празднуем заранее. */
+    private static void celebrate(MinecraftServer server, int year, boolean early) {
         fireworkTicks = 20 * 40;
+        String sub = early ? "С наступающим " + year + " годом!" : "Ура! Наступил " + year + " год";
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
             title(p, Text.literal("С Новым годом!").formatted(Formatting.GOLD, Formatting.BOLD),
-                    Text.literal("Ура! Наступил " + year + " год").formatted(Formatting.GREEN), 10, 100, 30);
+                    Text.literal(sub).formatted(Formatting.GREEN), 10, 100, 30);
             p.playSoundToPlayer(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.MASTER, 1.0f, 1.0f);
             for (int i = 0; i < 3; i++) p.giveItemStack(new ItemStack(NewYearSpirit.randomGiftItem()));
         }
-        server.getPlayerManager().broadcast(Text.literal("С Новым годом, " + year + "! Каждому выдано по 3 подарка.")
+        server.getPlayerManager().broadcast(Text.literal("С Новым годом! Каждому выдано по 3 подарка.")
                 .formatted(Formatting.GOLD), false);
     }
 
@@ -169,6 +261,68 @@ public final class Countdown {
         player.networkHandler.sendPacket(new TitleFadeS2CPacket(in, stay, out));
         player.networkHandler.sendPacket(new SubtitleS2CPacket(subtitle));
         player.networkHandler.sendPacket(new TitleS2CPacket(title));
+    }
+
+    // ---------------- Тайный Санта ----------------
+
+    private static final Map<String, String> SANTA = new HashMap<>();
+
+    private static Path santaPath() {
+        return FabricLoader.getInstance().getConfigDir().resolve("newyearspirit_santa.properties");
+    }
+
+    private static void loadSanta() {
+        SANTA.clear();
+        if (!Files.exists(santaPath())) return;
+        Properties props = new Properties();
+        try (var in = Files.newBufferedReader(santaPath(), StandardCharsets.UTF_8)) {
+            props.load(in);
+        } catch (IOException e) {
+            NewYearSpirit.LOGGER.warn("Не удалось прочитать жеребьёвку Санты", e);
+            return;
+        }
+        for (String key : props.stringPropertyNames()) SANTA.put(key, props.getProperty(key));
+    }
+
+    private static void saveSanta() {
+        Properties props = new Properties();
+        props.putAll(SANTA);
+        try (var out = Files.newBufferedWriter(santaPath(), StandardCharsets.UTF_8)) {
+            props.store(out, "Тайный Санта: uuid дарящего = ник того, кому дарить");
+        } catch (IOException e) {
+            NewYearSpirit.LOGGER.warn("Не удалось сохранить жеребьёвку Санты", e);
+        }
+    }
+
+    private static int drawSanta(ServerCommandSource source) {
+        MinecraftServer server = source.getServer();
+        List<ServerPlayerEntity> players = new ArrayList<>(server.getPlayerManager().getPlayerList());
+        if (players.size() < 2) {
+            source.sendError(Text.literal("Для жеребьёвки нужно минимум 2 игрока онлайн"));
+            return 0;
+        }
+        Collections.shuffle(players);
+        SANTA.clear();
+        for (int i = 0; i < players.size(); i++) {
+            ServerPlayerEntity giver = players.get(i);
+            ServerPlayerEntity target = players.get((i + 1) % players.size());
+            SANTA.put(giver.getUuidAsString(), target.getName().getString());
+            giver.sendMessage(Text.literal("Тайный Санта! Ты даришь подарок игроку: ").formatted(Formatting.GREEN)
+                    .append(Text.literal(target.getName().getString()).formatted(Formatting.GOLD, Formatting.BOLD))
+                    .append(Text.literal(". Никому не говори! Напомнить: /newyear santa").formatted(Formatting.GREEN)), false);
+        }
+        saveSanta();
+        server.getPlayerManager().broadcast(Text.literal("Жеребьёвка Тайного Санты проведена! Каждому в личные сообщения пришло, кому дарить подарок.")
+                .formatted(Formatting.GOLD), false);
+        return 1;
+    }
+
+    /** Салют вокруг точки (используется ёлкой). */
+    public static void rocketsAround(ServerWorld world, BlockPos pos, int count) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        for (int i = 0; i < count; i++) {
+            spawnRocket(world, pos.getX() + 0.5 + r.nextDouble(-3, 3), pos.getY() + 1.0, pos.getZ() + 0.5 + r.nextDouble(-3, 3));
+        }
     }
 
     // ---------------- салют ----------------
@@ -184,7 +338,7 @@ public final class Countdown {
         }
     }
 
-    private static void spawnRocket(ServerWorld world, double x, double y, double z) {
+    public static void spawnRocket(ServerWorld world, double x, double y, double z) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         FireworkExplosionComponent.Type[] shapes = FireworkExplosionComponent.Type.values();
         List<FireworkExplosionComponent> explosions = new ArrayList<>();
@@ -206,7 +360,7 @@ public final class Countdown {
     // ---------------- подарки с неба ----------------
 
     private static void giftTick(MinecraftServer server, ZonedDateTime now) {
-        if (now.getMonthValue() != 12 && !Config.testCommands) return;
+        if (now.getMonthValue() != 12 && !Config.giftsAnyMonth) return;
         ServerWorld world = server.getOverworld();
         List<ServerPlayerEntity> players = world.getPlayers();
         if (players.isEmpty()) return;

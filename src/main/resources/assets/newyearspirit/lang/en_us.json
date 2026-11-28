@@ -3,5 +3,9 @@
   "block.newyearspirit.gift_green": "Green Gift",
   "block.newyearspirit.gift_blue": "Blue Gift",
   "item.newyearspirit.snow_cannon": "Snow Cannon",
-  "itemGroup.newyearspirit.main": "New Year Spirit"
+  "itemGroup.newyearspirit.main": "New Year Spirit",
+  "block.newyearspirit.ornament_red": "Red Ornament",
+  "block.newyearspirit.ornament_gold": "Gold Ornament",
+  "block.newyearspirit.ornament_blue": "Blue Ornament",
+  "block.newyearspirit.tree_star": "Tree Star"
 }

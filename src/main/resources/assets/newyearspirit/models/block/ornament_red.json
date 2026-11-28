@@ -1,0 +1,377 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "newyearspirit:block/ornament_red",
+  "ball": "newyearspirit:block/ornament_red",
+  "cap": "newyearspirit:block/gift_ribbon_silver"
+ },
+ "elements": [
+  {
+   "from": [
+    5,
+    3,
+    5
+   ],
+   "to": [
+    11,
+    9,
+    11
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "south": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "east": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "west": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "up": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#ball"
+    },
+    "down": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#ball"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    3,
+    5
+   ],
+   "to": [
+    11,
+    9,
+    11
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     6,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "south": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "east": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "west": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "up": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#ball"
+    },
+    "down": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#ball"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    3,
+    5
+   ],
+   "to": [
+    11,
+    9,
+    11
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "x",
+    "origin": [
+     8,
+     6,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "south": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "east": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "west": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "up": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#ball"
+    },
+    "down": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#ball"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    3,
+    5
+   ],
+   "to": [
+    11,
+    9,
+    11
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "z",
+    "origin": [
+     8,
+     6,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "south": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "east": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "west": {
+     "uv": [
+      5,
+      7,
+      11,
+      13
+     ],
+     "texture": "#ball"
+    },
+    "up": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#ball"
+    },
+    "down": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#ball"
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    9.6,
+    7
+   ],
+   "to": [
+    9,
+    11.4,
+    9
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      7,
+      4.6,
+      9,
+      6.4
+     ],
+     "texture": "#cap"
+    },
+    "south": {
+     "uv": [
+      7,
+      4.6,
+      9,
+      6.4
+     ],
+     "texture": "#cap"
+    },
+    "east": {
+     "uv": [
+      7,
+      4.6,
+      9,
+      6.4
+     ],
+     "texture": "#cap"
+    },
+    "west": {
+     "uv": [
+      7,
+      4.6,
+      9,
+      6.4
+     ],
+     "texture": "#cap"
+    },
+    "up": {
+     "uv": [
+      7,
+      7,
+      9,
+      9
+     ],
+     "texture": "#cap"
+    },
+    "down": {
+     "uv": [
+      7,
+      7,
+      9,
+      9
+     ],
+     "texture": "#cap"
+    }
+   }
+  }
+ ]
+}

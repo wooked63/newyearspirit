@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "level=0": {
+      "model": "newyearspirit:block/tree_star"
+    },
+    "level=1": {
+      "model": "newyearspirit:block/tree_star"
+    },
+    "level=2": {
+      "model": "newyearspirit:block/tree_star"
+    },
+    "level=3": {
+      "model": "newyearspirit:block/tree_star"
+    },
+    "level=4": {
+      "model": "newyearspirit:block/tree_star"
+    }
+  }
+}

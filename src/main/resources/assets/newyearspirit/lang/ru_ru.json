@@ -3,5 +3,9 @@
   "block.newyearspirit.gift_green": "Зелёный подарок",
   "block.newyearspirit.gift_blue": "Синий подарок",
   "item.newyearspirit.snow_cannon": "Снежная пушка",
-  "itemGroup.newyearspirit.main": "Новогодний дух"
+  "itemGroup.newyearspirit.main": "Новогодний дух",
+  "block.newyearspirit.ornament_red": "Красная ёлочная игрушка",
+  "block.newyearspirit.ornament_gold": "Золотая ёлочная игрушка",
+  "block.newyearspirit.ornament_blue": "Синяя ёлочная игрушка",
+  "block.newyearspirit.tree_star": "Звезда ёлки"
 }
