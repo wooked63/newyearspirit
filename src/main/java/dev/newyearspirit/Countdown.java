@@ -121,8 +121,7 @@ public final class Countdown {
                                 .requires(src -> src.hasPermissionLevel(2))
                                 .executes(ctx -> {
                                     ZonedDateTime n = ZonedDateTime.now(Config.zone);
-                                    celebrate(ctx.getSource().getServer(),
-                                            n.getMonthValue() == 12 ? n.getYear() + 1 : n.getYear(), true);
+                                    celebrate(ctx.getSource().getServer(), n.getYear() + 1, true);
                                     return 1;
                                 }))
                         .then(CommandManager.literal("fireworks")
@@ -148,27 +147,27 @@ public final class Countdown {
                                             .formatted(Formatting.YELLOW), true);
                                     return 1;
                                 }))
-                                .then(CommandManager.argument("date", StringArgumentType.word())
-                                        .then(CommandManager.argument("time", StringArgumentType.word())
-                                                .executes(ctx -> setTime(ctx.getSource(),
-                                                        StringArgumentType.getString(ctx, "date"),
-                                                        StringArgumentType.getString(ctx, "time"))))))));
+                                .then(CommandManager.argument("when", StringArgumentType.greedyString())
+                                        .executes(ctx -> setTime(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "when")))))));
     }
 
-    private static int setTime(ServerCommandSource source, String date, String time) {
+    private static int setTime(ServerCommandSource source, String when) {
+        String[] parts = when.trim().split("\\s+");
         try {
-            ZonedDateTime t = LocalDate.parse(date).atTime(LocalTime.parse(time)).atZone(Config.zone);
+            if (parts.length != 2) throw new DateTimeParseException("format", when, 0);
+            ZonedDateTime t = LocalDate.parse(parts[0]).atTime(LocalTime.parse(parts[1])).atZone(Config.zone);
             if (!t.isAfter(ZonedDateTime.now(Config.zone))) {
                 source.sendError(Text.literal("Это время уже прошло"));
                 return 0;
             }
             Config.eventTime = t;
             Config.save();
-            source.sendFeedback(() -> Text.literal("Праздник назначен на " + date + " " + time
+            source.sendFeedback(() -> Text.literal("Праздник назначен на " + parts[0] + " " + parts[1]
                     + " (" + Config.zone + ")").formatted(Formatting.GREEN), true);
             return 1;
         } catch (DateTimeParseException e) {
-            source.sendError(Text.literal("Формат: /newyear settime 2026-12-30 21:00"));
+            source.sendError(Text.literal("Формат: /newyear settime 2026-12-30 21:00 (дата ГГГГ-ММ-ДД, время ЧЧ:ММ)"));
             return 0;
         }
     }
@@ -219,7 +218,7 @@ public final class Countdown {
         if (custom != null && !custom.equals(firedCustom)
                 && !now.isBefore(custom) && now.isBefore(custom.plusSeconds(60))) {
             firedCustom = custom;
-            celebrate(server, custom.getMonthValue() == 12 ? custom.getYear() + 1 : custom.getYear(), true);
+            celebrate(server, custom.getYear() + 1, true);
         }
 
         updateBar(server, now);
